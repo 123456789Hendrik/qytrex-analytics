@@ -6,7 +6,7 @@ from app.core.config import get_settings
 from app.db.base import Base
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+config.set_main_option("sqlalchemy.url", get_settings().migrations_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 

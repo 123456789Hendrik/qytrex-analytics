@@ -28,7 +28,8 @@ docs/               ADR, étude fournisseurs, conventions à valider
 ## Démarrage avec Docker
 
 ```bash
-cp .env.example .env        # puis définir POSTGRES_PASSWORD
+cp .env.example .env
+# Remplir les 3 mots de passe, chacun généré avec :  openssl rand -hex 24
 docker compose up --build
 ```
 
@@ -46,7 +47,9 @@ Prérequis : Python 3.12+, Node 22+, PostgreSQL 16.
 cd backend
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-export DATABASE_URL=postgresql+psycopg://qytrex:qytrex@localhost:5432/qytrex
+export APP_ENV=development
+export DATABASE_URL="postgresql+psycopg://qytrex_app:<mot de passe>@localhost:5432/qytrex"
+export MIGRATION_DATABASE_URL="postgresql+psycopg://qytrex_migrator:<mot de passe>@localhost:5432/qytrex"
 alembic upgrade head
 uvicorn app.main:app --reload
 
@@ -84,5 +87,7 @@ npm test && npm run typecheck && npm run lint
 - Aucune donnée fictive présentée comme réelle, aucun signal fabriqué, aucune probabilité inventée.
 - Horodatages en UTC (`TIMESTAMP WITH TIME ZONE`).
 - Aucun secret dans le frontend ni dans le dépôt (`.env` est ignoré par Git).
+- Base de données : voir [ADR 0003](docs/adr/0003-securite-base-de-donnees.md) (comptes séparés,
+  mots de passe forts obligatoires, port non exposé au réseau).
 - Les règles CRT/ICT ne sont codées qu'après validation : voir
   [docs/conventions-a-valider.md](docs/conventions-a-valider.md).

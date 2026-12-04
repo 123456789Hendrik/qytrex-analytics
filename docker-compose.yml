@@ -2,11 +2,17 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-qytrex}
+      # Super-utilisateur : réservé à l'administration, jamais utilisé par l'application.
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
       POSTGRES_DB: ${POSTGRES_DB:-qytrex}
+      # Lus par db/init/01-roles.sh pour créer les comptes à droits limités.
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?Définir MIGRATOR_DB_PASSWORD dans .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Définir APP_DB_PASSWORD dans .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    # Accessible uniquement depuis cette machine, jamais depuis le réseau.
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -19,7 +25,10 @@ services:
     build: ./backend
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-qytrex}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-qytrex}
+      # Compte applicatif : lecture/écriture des données uniquement.
+      DATABASE_URL: postgresql+psycopg://qytrex_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-qytrex}
+      # Compte propriétaire du schéma : utilisé seulement par les migrations au démarrage.
+      MIGRATION_DATABASE_URL: postgresql+psycopg://qytrex_migrator:${MIGRATOR_DB_PASSWORD}@db:5432/${POSTGRES_DB:-qytrex}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     depends_on:
       db:

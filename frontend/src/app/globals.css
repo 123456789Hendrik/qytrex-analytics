@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Thème sombre par défaut (§9.5). Polices système : aucune dépendance réseau au build. */
+:root {
+  --background: #09090b;
+  --foreground: #e4e4e7;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}

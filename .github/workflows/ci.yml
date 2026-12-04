@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (Pytest + Ruff)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: qytrex
+          POSTGRES_PASSWORD: qytrex
+          POSTGRES_DB: qytrex_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U qytrex" --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://qytrex:qytrex@localhost:5432/qytrex_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: ruff check . && ruff format --check .
+      - run: pytest
+
+  frontend:
+    name: Frontend (Vitest + lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  docker:
+    name: Docker Compose (démarrage complet)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Créer un .env de test
+        run: cp .env.example .env && sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-test/' .env
+      - name: Construire et démarrer
+        run: docker compose up -d --build
+      - name: Attendre l'API
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/api/v1/health && exit 0
+            sleep 3
+          done
+          docker compose logs backend
+          exit 1
+      - name: Vérifier les 9 instruments
+        run: |
+          n=$(curl -sf http://localhost:8000/api/v1/instruments | python3 -c "import json,sys;print(len(json.load(sys.stdin)))")
+          echo "Instruments : $n"
+          test "$n" = "9"
+      - name: Vérifier le frontend
+        run: |
+          for i in $(seq 1 20); do
+            curl -sf -o /dev/null http://localhost:3000 && exit 0
+            sleep 3
+          done
+          docker compose logs frontend
+          exit 1
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down -v
+        if: always()
